@@ -1,0 +1,9 @@
+torch
+torchaudio
+numpy
+tqdm
+soundfile
+pandas
+requests
+openpyxl
+
