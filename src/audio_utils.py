@@ -1,6 +1,9 @@
 import os
 import torch
 import torchaudio
+import librosa 
+import numpy as np
+
 # Prefer the soundfile backend when available; guard for older torchaudio versions
 try:
     if hasattr(torchaudio, "set_audio_backend"):
@@ -44,3 +47,38 @@ def load_audio(path):
         waveform = waveform / max_val
 
     return waveform.float()
+
+def segment_audio(path, top_db=30, min_duration=0.25):
+    """
+    Split audio into non-silent segments.
+    Returns list of (start_sec, end_sec, waveform_tensor).
+    """
+    try:
+        audio = load_audio(path).cpu().numpy()
+        sr = AUDIO_SR
+
+        if audio.size == 0:
+            return []
+
+        # Ensure audio is 1D
+        if audio.ndim > 1:
+            audio = audio.flatten()
+
+        # Guard against too-short audio
+        if len(audio) < sr // 4:  # Less than 0.25 seconds
+            return []
+
+        intervals = librosa.effects.split(audio, top_db=top_db)
+
+        segments = []
+        for start, end in intervals:
+            dur = (end - start) / sr
+            if dur < min_duration:
+                continue
+            seg = torch.from_numpy(audio[start:end]).float()
+            segments.append((start / sr, end / sr, seg))
+
+        return segments
+    except Exception as e:
+        # Return empty list on any segmentation error instead of crashing
+        return []
